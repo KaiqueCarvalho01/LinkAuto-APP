@@ -22,9 +22,9 @@ import {
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { InstructorAgenda } from "../components/InstructorAgenda";
-import { InstructorUpcomingLessons } from "../components/InstructorUpcomingLessons";
 
 import Home from "../pages/Home";
+import AdminDashboard from "../pages/AdminDashboard";
 import BookingDetailPage from "../pages/BookingDetailPage";
 import InstructorDashboard from "../pages/InstructorDashboard";
 import LessonDetails from "../pages/LessonDetails";
@@ -432,23 +432,17 @@ export function AdminInstructorDashboardRoute() {
 		);
 	};
 
-	const pendingCount = pendingTotal;
-
 	return (
-		<InstructorDashboard
-			instructorData={instructorData}
+		<AdminDashboard
+			adminName={instructorData.name}
+			token={token}
 			requests={requests}
-			onAccept={approve}
-			onReject={reject}
-			dashboardTitle="Painel Administrativo"
-			pendingLabel="Instrutores Pendentes"
-			isAdminDashboard={true}
-			requireRejectReason={true}
 			pendingTotal={pendingTotal}
-			actionError={actionError}
-			pendingInstructors={pendingCount}
-			approvedInstructors={adminStats?.approvedInstructors ?? 0}
 			adminStats={adminStats}
+			actionError={actionError}
+			onApprove={approve}
+			onReject={reject}
+			onStatsRefresh={refresh}
 		/>
 	);
 }
@@ -555,19 +549,21 @@ export function InstructorDashboardRoute() {
 	return (
 		<InstructorDashboard
 			instructorData={instructorData}
+			instructorId={session?.user?.id}
+			instructorSlug={session?.user?.instructor_profile?.slug}
+			detranStatus={session?.user?.instructor_profile?.detran_status}
+			token={token}
 			requests={requests}
 			onAccept={confirm}
 			onReject={decline}
+			onBookingUpdated={refresh}
 			agenda={
-				<>
-					<InstructorUpcomingLessons token={token} />
-					<InstructorAgenda
-						token={token}
-						awaitingApproval={
-							session?.user?.instructor_profile?.detran_status !== "APROVADO"
-						}
-					/>
-				</>
+				<InstructorAgenda
+					token={token}
+					awaitingApproval={
+						session?.user?.instructor_profile?.detran_status !== "APROVADO"
+					}
+				/>
 			}
 			pendingLabel="Minhas Reservas"
 			instructorStats={instructorStats}

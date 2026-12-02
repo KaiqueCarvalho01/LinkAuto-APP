@@ -3,153 +3,244 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import InstructorDashboard from "./InstructorDashboard";
-import { adminService } from "../services/adminService";
-import { httpClient } from "../services/httpClient";
+import { bookingService } from "../services/bookingService";
+import { instructorService } from "../services/instructorService";
+import { reviewService } from "../services/reviewService";
 import { renderWithProviders } from "../test/renderWithProviders";
+import type { ApiBookingResource } from "../types/api.types";
 import type { DashboardRequest } from "../types/session";
 
 const REQUEST: DashboardRequest = {
-	id: "inst-1",
-	name: "Rafael Lima",
-	city: "Campinas - SP",
-	neighborhood: "",
-	date: "Pendente",
-	time: "Revisão",
+	id: "book-req-1",
+	name: "Lucas Ferreira",
+	city: "Mogi Mirim - SP",
+	neighborhood: "Centro",
+	date: "Terça-feira, 09/12/2026",
+	time: "14:00 - 16:00",
+	specialties: ["Baliza", "Primeira Habilitação"],
 };
 
-describe("Admin approval screen", () => {
+const CONFIRMED_API_BOOKING: ApiBookingResource = {
+	id: "book-conf-1",
+	student_id: "stu-1",
+	instructor_id: "inst-1",
+	status: "CONFIRMADA",
+	location_description: "Praça Rui Barbosa",
+	latitude: -22.43,
+	longitude: -46.96,
+	created_at: "2026-12-01T10:00:00Z",
+	confirmed_at: "2026-12-01T11:00:00Z",
+	cancelled_at: null,
+	cancelled_by: null,
+	cancellation_reason: null,
+	slots: [
+		{
+			id: "bs-1",
+			booking_id: "book-conf-1",
+			slot_id: "s-1",
+			slot: {
+				id: "s-1",
+				starts_at: "2026-12-04T14:00:00Z",
+				ends_at: "2026-12-04T16:00:00Z",
+				status: "RESERVADO",
+			},
+		},
+	],
+	student: {
+		slug: "lucas-ferreira-mogi-mirim-1111",
+		full_name: "Lucas Ferreira",
+		avatar_url: null,
+	},
+	instructor: null,
+};
+
+describe("InstructorDashboard", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
 	});
 
-	it("asks for a reason before rejecting and sends it", async () => {
-		const user = userEvent.setup();
-		const onReject = vi.fn();
-		renderWithProviders(
-			<InstructorDashboard requests={[REQUEST]} onReject={onReject} requireRejectReason />,
-		);
-
-		await user.click(screen.getByRole("button", { name: /recusar/i }));
-		const confirm = screen.getByRole("button", { name: /confirmar recusa/i });
-		expect(confirm).toBeDisabled();
-		expect(onReject).not.toHaveBeenCalled();
-
-		await user.type(
-			screen.getByLabelText(/motivo da recusa/i),
-			"  Credencial DETRAN vencida ",
-		);
-		await user.click(confirm);
-
-		await waitFor(() => {
-			expect(onReject).toHaveBeenCalledWith("inst-1", "Credencial DETRAN vencida");
-		});
-	});
-
-	it("shows the city, the total pending and the last error", () => {
+	it("renders KPIs, real rating, public profile slug link and default requests tab", () => {
 		renderWithProviders(
 			<InstructorDashboard
-				requests={[REQUEST]}
-				pendingTotal={37}
-				actionError="Não foi possível aprovar o instrutor. Tente novamente."
+				instructorData={{ name: "Marcos Lima", rating: { average: 4.75, count: 4 } }}
+				instructorSlug="marcos-lima-mogi-mirim-abcd"
+				detranStatus="APROVADO"
+				requests={[]}
+				instructorStats={{
+					totalLessons: 18,
+					totalHours: 36,
+					uniqueStudents: 9,
+					pendingBookings: 0,
+				}}
 			/>,
 		);
 
-		// An empty neighborhood no longer hides the city
-		expect(screen.getByText("Campinas - SP")).toBeInTheDocument();
-		expect(screen.getByText("37 PENDENTES")).toBeInTheDocument();
-		expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível aprovar");
+		expect(screen.getByText("Painel do Instrutor")).toBeInTheDocument();
+		expect(screen.getByText("Marcos Lima")).toBeInTheDocument();
+		expect(screen.getByText("4.8 (4 avaliações)")).toBeInTheDocument();
+		expect(screen.getByText("18")).toBeInTheDocument();
+		expect(screen.getByText("36h")).toBeInTheDocument();
+		expect(screen.getByText("9")).toBeInTheDocument();
+		expect(screen.getByText("Nenhuma solicitação pendente no momento.")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: /ver perfil público/i })).toHaveAttribute(
+			"href",
+			"/instructors/marcos-lima-mogi-mirim-abcd",
+		);
 	});
 
-	it("rejects right away when no reason is required (instructor answering a booking)", async () => {
+	it("shows zero reviews label instead of fake 5.0 rating", () => {
+		renderWithProviders(
+			<InstructorDashboard instructorData={{ name: "Novo Instrutor", rating: { average: 0, count: 0 } }} />,
+		);
+
+		expect(screen.getByText("Sem avaliações ainda")).toBeInTheDocument();
+		expect(screen.queryByText("5.0")).not.toBeInTheDocument();
+	});
+
+	it("accepts and rejects pending booking requests and links to details", async () => {
 		const user = userEvent.setup();
-		const onReject = vi.fn();
-		renderWithProviders(<InstructorDashboard requests={[REQUEST]} onReject={onReject} />);
+		const onAccept = vi.fn().mockResolvedValue(undefined);
+		const onReject = vi.fn().mockResolvedValue(undefined);
+
+		renderWithProviders(
+			<InstructorDashboard
+				requests={[REQUEST]}
+				onAccept={onAccept}
+				onReject={onReject}
+			/>,
+		);
+
+		expect(screen.getByRole("link", { name: /detalhes/i })).toHaveAttribute(
+			"href",
+			"/bookings/book-req-1",
+		);
+
+		await user.click(screen.getByRole("button", { name: /aceitar/i }));
+		expect(onAccept).toHaveBeenCalledWith("book-req-1");
 
 		await user.click(screen.getByRole("button", { name: /recusar/i }));
-
-		expect(onReject).toHaveBeenCalledWith("inst-1", undefined);
-		expect(screen.queryByLabelText(/motivo da recusa/i)).not.toBeInTheDocument();
+		expect(onReject).toHaveBeenCalledWith("book-req-1");
 	});
 
-	it("shows the instructor's real rating, or that there are no reviews yet", () => {
-		const { unmount } = renderWithProviders(
-			<InstructorDashboard instructorData={{ name: "Rafa", rating: { average: 4.75, count: 4 } }} />,
-		);
-		expect(screen.getByText("4.8")).toBeInTheDocument();
-		unmount();
-
-		renderWithProviders(
-			<InstructorDashboard instructorData={{ name: "Rafa", rating: { average: 0, count: 0 } }} />,
-		);
-		expect(screen.getByText("Sem avaliações")).toBeInTheDocument();
-		expect(screen.queryByText("5.0")).not.toBeInTheDocument();
-	});
-
-	it("shows no rating on the admin panel", () => {
-		renderWithProviders(
-			<InstructorDashboard instructorData={{ name: "admin@linkauto.app" }} isAdminDashboard />,
-		);
-
-		expect(screen.queryByText("5.0")).not.toBeInTheDocument();
-		expect(screen.queryByText("Sem avaliações")).not.toBeInTheDocument();
-	});
-
-	it("labels the instructor's requests in Portuguese, with accents", () => {
-		renderWithProviders(<InstructorDashboard requests={[]} />);
-
-		expect(screen.getByText("Solicitações")).toBeInTheDocument();
-		expect(screen.getByText("Nenhuma solicitação pendente no momento.")).toBeInTheDocument();
-	});
-
-	it("has no buttons for features that don't exist yet", () => {
-		renderWithProviders(<InstructorDashboard requests={[REQUEST]} />);
-
-		expect(screen.queryByRole("button", { name: /meus alunos/i })).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: /conquistas/i })).not.toBeInTheDocument();
-	});
-});
-
-describe("adminService", () => {
-	afterEach(() => {
-		vi.restoreAllMocks();
-	});
-
-	it("loads every pending instructor with the real total", async () => {
-		const getSpy = vi.spyOn(httpClient, "get").mockResolvedValue({
-			data: [
+	it("loads Minhas Aulas tab, lets instructor complete a confirmed lesson and links to chat", async () => {
+		const user = userEvent.setup();
+		const getLessonsSpy = vi
+			.spyOn(bookingService, "getInstructorBookings")
+			.mockResolvedValue([
 				{
-					id: "inst-1",
-					email: "rafael@test.com",
-					roles: ["INSTRUTOR"],
-					is_active: true,
-					student_profile: null,
-					instructor_profile: { full_name: "Rafael Lima", city: "Campinas", state: "SP" },
-					created_at: "",
-					updated_at: "",
+					id: "book-conf-1",
+					status: "CONFIRMADA",
+					studentName: "Lucas Ferreira",
+					studentSlug: "lucas-ferreira-mogi-mirim-1111",
+					locationDescription: "Praça Rui Barbosa",
+					dateLabel: "Sexta-feira, 04/12/2026",
+					timeLabel: "14:00 - 16:00",
+					startsAt: "2026-12-04T14:00:00Z",
+					endsAt: "2026-12-04T16:00:00Z",
 				},
-			],
-			meta: { pagination: { page: 1, page_size: 100, total: 137 } },
-		} as never);
+			]);
+		const completeSpy = vi
+			.spyOn(bookingService, "completeBooking")
+			.mockResolvedValue({ ...CONFIRMED_API_BOOKING, status: "REALIZADA" });
+		const onBookingUpdated = vi.fn().mockResolvedValue(undefined);
 
-		const pending = await adminService.getPendingInstructors("t");
-
-		expect(getSpy).toHaveBeenCalledWith(
-			"/admin/instructors?status=PENDENTE&page_size=100",
-			{ token: "t" },
+		renderWithProviders(
+			<InstructorDashboard
+				token="tok"
+				instructorSlug="marcos-lima"
+				onBookingUpdated={onBookingUpdated}
+			/>,
 		);
-		expect(pending.total).toBe(137);
-		expect(pending.requests[0]).toMatchObject({ name: "Rafael Lima", city: "Campinas - SP" });
+
+		await user.click(screen.getByRole("tab", { name: /minhas aulas/i }));
+
+		expect(await screen.findByText("Praça Rui Barbosa")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: /abrir chat/i })).toHaveAttribute(
+			"href",
+			"/bookings/book-conf-1",
+		);
+
+		await user.click(screen.getByRole("button", { name: /marcar como realizada/i }));
+		await user.click(screen.getByRole("button", { name: /confirmar conclusão/i }));
+
+		await waitFor(() => {
+			expect(completeSpy).toHaveBeenCalledWith("book-conf-1", "tok");
+			expect(onBookingUpdated).toHaveBeenCalled();
+		});
+		expect(getLessonsSpy).toHaveBeenCalled();
 	});
 
-	it("sends the typed reason when rejecting", async () => {
-		const patchSpy = vi.spyOn(httpClient, "patch").mockResolvedValue({} as never);
+	it("loads received reviews tab using instructor public slug", async () => {
+		const user = userEvent.setup();
+		vi.spyOn(reviewService, "getInstructorReviews").mockResolvedValue([
+			{
+				id: "rev-1",
+				reviewer: {
+					id: "stu-1",
+					slug: "lucas-ferreira-1111",
+					full_name: "Lucas Ferreira",
+					avatar_url: null,
+				},
+				rating: 5,
+				comment: "Excelente didática para baliza!",
+				created_at: "2026-12-01T18:00:00Z",
+			},
+		]);
 
-		await adminService.rejectInstructor("inst-1", "Credencial vencida", "t");
-
-		expect(patchSpy).toHaveBeenCalledWith(
-			"/admin/instructors/inst-1/reject",
-			{ reason: "Credencial vencida" },
-			{ token: "t" },
+		renderWithProviders(
+			<InstructorDashboard instructorSlug="marcos-lima-mogi-mirim-abcd" />,
 		);
+
+		await user.click(screen.getByRole("tab", { name: /avaliações recebidas/i }));
+
+		expect(
+			await screen.findByText("Excelente didática para baliza!"),
+		).toBeInTheDocument();
+		expect(screen.getByText("★ 5/5")).toBeInTheDocument();
+	});
+
+	it("renders conditional DETRAN document upload card when pending and submits multipart files", async () => {
+		const user = userEvent.setup();
+		const uploadSpy = vi.spyOn(instructorService, "uploadDocuments").mockResolvedValue({
+			instructor_id: "inst-pending-1",
+			document_id: "doc-1",
+			uploaded_at: "2026-12-02T12:00:00Z",
+		});
+
+		renderWithProviders(
+			<InstructorDashboard
+				instructorId="inst-pending-1"
+				detranStatus="PENDENTE"
+				token="tok"
+			/>,
+		);
+
+		expect(screen.getByText("Credenciamento DETRAN obrigatório")).toBeInTheDocument();
+
+		const detranFile = new File(["%PDF-1.4"], "detran.pdf", { type: "application/pdf" });
+		const criminalFile = new File(["%PDF-1.4"], "antecedentes.pdf", {
+			type: "application/pdf",
+		});
+
+		await user.upload(screen.getByLabelText(/credencial detran/i), detranFile);
+		await user.upload(
+			screen.getByLabelText(/certidão de antecedentes criminais/i),
+			criminalFile,
+		);
+		await user.click(
+			screen.getByRole("button", { name: /enviar documentos para validação/i }),
+		);
+
+		await waitFor(() => {
+			expect(uploadSpy).toHaveBeenCalledWith(
+				"inst-pending-1",
+				detranFile,
+				criminalFile,
+				"tok",
+			);
+		});
+		expect(
+			await screen.findByText(/documentos enviados com sucesso/i),
+		).toBeInTheDocument();
 	});
 });
