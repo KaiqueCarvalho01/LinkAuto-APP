@@ -284,6 +284,29 @@ class BookingService:
 
         return booking
 
+    def complete_booking(self, booking_id: str, instructor_id: str) -> Booking:
+        """Mark a CONFIRMADA booking as REALIZADA on behalf of its instructor.
+
+        Raises:
+            BookingNotFoundError: If the booking does not exist.
+            BookingAccessError: If the booking belongs to another instructor.
+            BookingTransitionError: If the booking is not in CONFIRMADA status.
+
+        """
+        booking = self._get_booking_or_raise(booking_id)
+        if booking.instructor_id != instructor_id:
+            msg = "Only the instructor can complete this booking"
+            raise BookingAccessError(msg)
+
+        new_status = transition_booking(BookingStatus(booking.status), BookingStatus.REALIZADA)
+        claim_status_change(
+            self._db,
+            booking,
+            booking.status,
+            status=new_status.value,
+        )
+        return booking
+
     def cancel_booking(
         self,
         booking_id: str,

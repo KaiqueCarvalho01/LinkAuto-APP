@@ -98,10 +98,11 @@ class PublicInstructorSummary(BaseModel):
 
 
 class BookingStudentSummary(BaseModel):
-    """Name of a booking's student, shown to the booking's participants."""
+    """Public identity of a booking's student, shown to the booking's participants."""
 
     model_config = ConfigDict(extra="forbid")
 
+    slug: str | None = None
     full_name: str | None = None
     avatar_url: str | None = None
 

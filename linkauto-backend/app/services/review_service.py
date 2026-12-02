@@ -161,3 +161,32 @@ class ReviewService:
         )
 
         return review
+
+    def list_booking_reviews(
+        self,
+        booking_id: str,
+        requester_id: str,
+        *,
+        is_admin: bool = False,
+    ) -> list[Review]:
+        """Return all reviews left on a booking in chronological order.
+
+        Only participants of the booking (student or instructor) or an ADMIN may inspect them.
+        Raises ``ValueError`` if the booking does not exist and ``ReviewAccessError`` otherwise.
+        """
+        booking = self._db.exec(select(Booking).where(col(Booking.id) == booking_id)).first()
+        if not booking:
+            msg = f"Booking {booking_id} not found"
+            raise ValueError(msg)
+
+        if not is_admin and requester_id not in (booking.student_id, booking.instructor_id):
+            msg = "You are not a participant in this booking"
+            raise ReviewAccessError(msg)
+
+        return list(
+            self._db.exec(
+                select(Review)
+                .where(col(Review.booking_id) == booking_id)
+                .order_by(col(Review.created_at).asc())
+            ).all()
+        )

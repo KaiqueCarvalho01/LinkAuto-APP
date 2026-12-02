@@ -115,7 +115,7 @@ def test_happy_path_e2e_journey(client: TestClient, db_session: Session) -> None
     assert [inst["slug"] for inst in resp.json()["data"]] == [profile.slug]
     assert instructor_id not in resp.text
 
-    # 5. Student books both slots; instructor confirms
+    # 5. Student books both slots; instructor confirms; both exchange RF09 messages
     resp = _post(
         client,
         "/api/v1/bookings",
@@ -129,20 +129,32 @@ def test_happy_path_e2e_journey(client: TestClient, db_session: Session) -> None
     assert resp.status_code == 200
     assert resp.json()["data"]["status"] == BookingStatus.CONFIRMADA.value
 
-    # 6. The lesson takes place and the completion job marks it REALIZADA
-    _complete_booking(client, db_session, booking_id, slot_ids, headers_admin)
-    resp = client.get(f"/api/v1/bookings/{booking_id}/messages", headers=headers_student)
-    assert resp.status_code == 200
-
-    # 7. Student and instructor exchange messages, then review each other
     messages_url = f"/api/v1/bookings/{booking_id}/messages"
     _post(
-        client, messages_url, {"content": "Olá, instrutor! A aula foi excelente!"}, headers_student
+        client,
+        messages_url,
+        {"content": "Olá, instrutor! Nos vemos no ponto combinado."},
+        headers_student,
     )
     _post(
-        client, messages_url, {"content": "Obrigado! Você se saiu muito bem!"}, headers_instructor
+        client,
+        messages_url,
+        {"content": "Combinado! Já deixei o carro preparado."},
+        headers_instructor,
     )
 
+    # 6. The lesson takes place and the completion job marks it REALIZADA; history stays readable
+    _complete_booking(client, db_session, booking_id, slot_ids, headers_admin)
+    resp = client.get(messages_url, headers=headers_student)
+    assert resp.status_code == 200
+    assert len(resp.json()["data"]) == 2
+
+    closed_resp = client.post(
+        messages_url, json={"content": "Conversa já encerrada"}, headers=headers_student
+    )
+    assert closed_resp.status_code == 409
+
+    # 7. After completion, student and instructor submit mutual reviews (RF06)
     reviews_url = f"/api/v1/bookings/{booking_id}/reviews"
     _post(
         client, reviews_url, {"rating": 5, "comment": "Instrutor muito atencioso."}, headers_student

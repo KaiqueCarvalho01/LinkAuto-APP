@@ -126,6 +126,6 @@ class BookingResource(BaseModel):
         student = getattr(data, "student_profile", None)
         if student is not None:
             values["student"] = BookingStudentSummary(
-                full_name=student.full_name, avatar_url=student.avatar_url
+                slug=student.slug, full_name=student.full_name, avatar_url=student.avatar_url
             )
         return values

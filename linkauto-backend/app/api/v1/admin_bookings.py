@@ -1,10 +1,12 @@
-"""Admin endpoints for overriding booking status."""
+"""Admin endpoints for listing and overriding bookings."""
 
-from fastapi import APIRouter, HTTPException, Response
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.api.deps.types import CurrentAdmin, DbSession
 from app.core.security_logger import log_admin_action
-from app.domain.booking import BookingTransitionError
+from app.domain.booking import BookingStatus, BookingTransitionError
 from app.schemas.booking import BookingAdminOverrideRequest, BookingResource
 from app.schemas.common import success_response
 from app.services.admin_booking_service import AdminBookingService
@@ -12,6 +14,34 @@ from app.services.booking_service import BookingNotFoundError
 from app.services.dependencies import Notifications
 
 router = APIRouter(tags=["Admin Bookings"])
+
+
+@router.get("/admin/bookings")
+def list_admin_bookings(
+    _: CurrentAdmin,
+    db: DbSession,
+    status_filter: Annotated[BookingStatus | None, Query(alias="status")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> Response:
+    """List platform bookings with pagination, optionally filtered by status. Admin only."""
+    service = AdminBookingService(db)
+    result = service.list_bookings(
+        status_filter=status_filter.value if status_filter else None,
+        page=page,
+        page_size=page_size,
+    )
+    resources = [BookingResource.model_validate(b).model_dump(mode="json") for b in result["items"]]
+    return success_response(
+        resources,
+        meta={
+            "pagination": {
+                "page": result["page"],
+                "page_size": result["page_size"],
+                "total": result["total"],
+            }
+        },
+    )
 
 
 @router.patch("/admin/bookings/{booking_id}/override-status")

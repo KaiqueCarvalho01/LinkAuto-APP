@@ -66,8 +66,10 @@ class TestBookingContract:
         assert resp.status_code == 201
         data = resp.json()["data"]
         assert data["status"] == "PENDENTE"
-        # The instructor sees who requested the lesson, by name only
-        assert data["student"] == {"full_name": None, "avatar_url": None}
+        # The instructor sees who requested the lesson, by public slug and name (never internal ID)
+        assert data["student"]["full_name"] is None
+        assert data["student"]["avatar_url"] is None
+        assert data["student"]["slug"].startswith("aluno-")
 
     def test_create_booking_persists_meeting_location(
         self, client: TestClient, db_session: Session

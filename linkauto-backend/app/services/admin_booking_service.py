@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import func
 from sqlmodel import col, select
 
 from app.domain.booking import BookingStatus, transition_booking
@@ -99,6 +100,32 @@ class AdminBookingService:
         if cancelled and previous_status != BookingStatus.CANCELADA.value:
             self._notifier.booking_cancelled(booking)
         return booking
+
+    def list_bookings(
+        self,
+        *,
+        status_filter: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict[str, Any]:
+        """Return a paginated page of platform bookings, newest first."""
+        stmt = select(Booking)
+        count_stmt = select(func.count()).select_from(Booking)
+        if status_filter:
+            stmt = stmt.where(col(Booking.status) == status_filter)
+            count_stmt = count_stmt.where(col(Booking.status) == status_filter)
+        total = self._db.exec(count_stmt).one()
+        items = self._db.exec(
+            stmt.order_by(col(Booking.created_at).desc(), col(Booking.id))
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+        return {
+            "items": list(items),
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+        }
 
     def _release_future_reserved_slots(self, booking: Booking, now: datetime) -> None:
         release_booking_slots(self._db, booking, starting_after=now)

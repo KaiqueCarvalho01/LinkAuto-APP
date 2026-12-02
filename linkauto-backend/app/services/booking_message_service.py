@@ -68,10 +68,13 @@ class BookingMessageService:
             msg = "You are not a participant in this booking"
             raise BookingMessageAccessError(msg)
 
-        # A cancelled booking's chat is read-only: it can't be used to keep e-mailing the
-        # other participant
-        if booking.status == BookingStatus.CANCELADA.value:
-            msg = "This booking was cancelled; its conversation is closed"
+        # RF09 / RN07: async chat is unlocked exclusively once confirmed, and becomes read-only
+        # after completion or cancellation
+        if booking.status != BookingStatus.CONFIRMADA.value:
+            if booking.status == BookingStatus.PENDENTE.value:
+                msg = "Messaging is only enabled once the booking is confirmed"
+            else:
+                msg = f"Booking is {booking.status}; its conversation is read-only"
             raise BookingMessageClosedError(msg)
 
         # Create the message
