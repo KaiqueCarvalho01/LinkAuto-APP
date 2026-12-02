@@ -25,6 +25,7 @@ import { InstructorAgenda } from "../components/InstructorAgenda";
 import { InstructorUpcomingLessons } from "../components/InstructorUpcomingLessons";
 
 import Home from "../pages/Home";
+import BookingDetailPage from "../pages/BookingDetailPage";
 import InstructorDashboard from "../pages/InstructorDashboard";
 import LessonDetails from "../pages/LessonDetails";
 import Login from "../pages/Login";
@@ -284,6 +285,24 @@ function BookingDetailsRoute() {
 			onBookingCreated={() => {
 				navigate("/my-lessons", { replace: true });
 			}}
+		/>
+	);
+}
+
+function BookingDetailRoute() {
+	const navigate = useNavigate();
+	const { bookingId = "" } = useParams<{ bookingId: string }>();
+	const { session } = useSessionStore();
+
+	return (
+		<BookingDetailPage
+			key={bookingId}
+			bookingId={bookingId}
+			currentUserId={session?.user?.id ?? ""}
+			token={session?.accessToken}
+			onBack={(viewerSide) =>
+				navigate(viewerSide === "instructor" ? "/instructor/dashboard" : "/my-lessons")
+			}
 		/>
 	);
 }
@@ -683,6 +702,14 @@ export default function AppRouter() {
 						element={
 							<ProtectedRoute>
 								<BookingDetailsRoute />
+							</ProtectedRoute>
+						}
+					/>
+					<Route
+						path="/bookings/:bookingId"
+						element={
+							<ProtectedRoute>
+								<BookingDetailRoute />
 							</ProtectedRoute>
 						}
 					/>

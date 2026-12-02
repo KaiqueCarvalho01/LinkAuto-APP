@@ -103,4 +103,34 @@ describe("MyLessons - Cancelamento", () => {
 		await user.click(searchBtn);
 		expect(onNewBooking).toHaveBeenCalledTimes(1);
 	});
+
+	it("filtra agendamentos por status e exibe link contextual para detalhes/chat da aula", async () => {
+		const user = userEvent.setup();
+		const items = [
+			{ ...mockBookings[0], id: "b-pend", status: "PENDENTE" as const, locationDescription: "Centro Mogi" },
+			{ ...mockBookings[1], id: "b-conf", status: "CONFIRMADA" as const, locationDescription: "Parque Lavapés" },
+			{ ...mockBookings[2], id: "b-done", status: "REALIZADA" as const, locationDescription: "Estiva Gerbi" },
+		] as any[];
+		vi.spyOn(bookingService, "getMyBookings").mockResolvedValue(items);
+
+		renderWithProviders(<MyLessons token="mock-token" onNewBooking={vi.fn()} />);
+
+		expect(await screen.findByText("Parque Lavapés")).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: /abrir chat e detalhes/i })).toHaveAttribute(
+			"href",
+			"/bookings/b-conf",
+		);
+		expect(screen.getByRole("link", { name: /avaliar e ver detalhes/i })).toHaveAttribute(
+			"href",
+			"/bookings/b-done",
+		);
+		expect(screen.getByRole("link", { name: /^ver detalhes$/i })).toHaveAttribute(
+			"href",
+			"/bookings/b-pend",
+		);
+
+		await user.click(screen.getByRole("button", { name: /confirmadas/i }));
+		expect(screen.getByText("Parque Lavapés")).toBeInTheDocument();
+		expect(screen.queryByText("Estiva Gerbi")).not.toBeInTheDocument();
+	});
 });
