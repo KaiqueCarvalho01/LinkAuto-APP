@@ -42,7 +42,7 @@ O LinkAuto utiliza containers Docker para garantir que todos os serviços (Front
 
 - **Backend (`linkauto-backend`)**: FastAPI, hot-reload ativado, escuta na porta `8000`.
 - **Frontend (`linkauto-frontend`)**: React 19 + Vite, HMR (Hot Module Replacement) ativado, escuta na porta `5173`.
-- **Banco de Dados (Dev)**: SQLite integrado com seed automático no startup (Admin, Aluno e Instrutores credenciados).
+- **Banco de Dados (Dev)**: SQLite persistente entre reinícios (`RESET_SQLITE_ON_STARTUP=false`) e populado automaticamente na primeira subida quando vazio (`SEED_DEV_DATA_ON_EMPTY=true`).
 
 ---
 
@@ -108,9 +108,43 @@ docker compose -f infra/docker-compose.yml exec frontend npm run typecheck
 
 ---
 
-## 6. Banco de Dados & Perfis Opcionais
+## 6. Banco de Dados, Seed de Demonstração & Perfis Opcionais
 
-Por padrão, o ambiente de desenvolvimento utiliza o **SQLite** com reinicialização determinística e seed rico de teste (`RESET_SQLITE_ON_STARTUP=true`).
+Por padrão, o ambiente de desenvolvimento utiliza o **SQLite** com **persistência entre reinícios** (`RESET_SQLITE_ON_STARTUP=false`). O seed de demonstração (`SEED_DEV_DATA_ON_EMPTY=true`) é executado **apenas na primeira inicialização** (quando não há usuários cadastrados), preservando todas as alterações locais criadas durante os testes.
+
+### 🌱 Comandos Manuais de Seed e Reset (SQLite e PostgreSQL)
+
+Para popular um banco vazio manualmente (inclusive PostgreSQL) ou resetar o ambiente de demonstração do zero:
+
+```bash
+# Seed idempotente (não apaga alterações locais)
+cd linkauto-backend && uv run python -m app.core.dev_db --seed
+
+# Reset completo do ambiente dev (apaga o banco dev e recria o cenário demo)
+cd linkauto-backend && uv run python -m app.core.dev_db --reset
+
+# Ou via Docker:
+docker compose -f infra/docker-compose.yml exec backend python -m app.core.dev_db --reset
+```
+
+### 🔑 Credenciais de Demonstração (Senha padrão: `password123`)
+
+| Perfil | E-mail | Descrição / Cenário Demo |
+| :--- | :--- | :--- |
+| **Admin** | `admin@linkauto.com.br` | Acesso ao Painel Administrativo, fila DETRAN e operações |
+| **Aluno** | `aluno@linkauto.com.br` | Gabriel Silva (Mogi Mirim) — aulas em todos os status + chat + avaliação |
+| **Aluno** | `mariana@linkauto.com.br` | Mariana Oliveira (Mogi Guaçu) — aula pendente de avaliação mútua + chat |
+| **Aluno** | `lucas@linkauto.com.br` | Lucas Ferreira (Mogi Mirim) — aula pronta para conclusão e histórico |
+| **Aluno** | `beatriz@linkauto.com.br` | Beatriz Santos (Itapira) — aula realizada com avaliação mútua |
+| **Instrutor** | `camila@linkauto.com.br` | Camila Rocha (Mogi Mirim, Aprovada) — solicitação, chat ativo e aula para avaliar |
+| **Instrutor** | `rafael@linkauto.com.br` | Rafael Mendes (Mogi Guaçu, Aprovado) — solicitação pendente e histórico |
+| **Instrutor** | `fernanda@linkauto.com.br` | Fernanda Siqueira (Estiva Gerbi, Aprovada PCD) — avaliações mútuas 5★ |
+| **Instrutor** | `marcos@linkauto.com.br` | Marcos Andrade (Mogi Mirim, Aprovado) — aula confirmada pronta para concluir |
+| **Instrutor** | `juliana@linkauto.com.br` | Juliana Costa (Mogi Guaçu, Aprovada) — aulas em rodovia e conclusão pendente |
+| **Instrutor** | `rodrigo@linkauto.com.br` | Rodrigo Alves (Itapira, Aprovado) — moto e carro |
+| **Instrutor (Pendente)** | `carlos.pendente@linkauto.com.br` | Carlos Eduardo Lima — na fila de validação DETRAN com PDFs demo |
+| **Instrutor (Pendente)** | `patricia.pendente@linkauto.com.br` | Patrícia Nogueira — na fila de validação DETRAN com PDFs demo |
+| **Instrutor (Rejeitado)** | `andre.rejeitado@linkauto.com.br` | André Souza — exemplo de credencial recusada no Diretório Admin |
 
 ### 🐘 Ativando o PostgreSQL + PostGIS
 
@@ -189,7 +223,7 @@ docker run --rm --env-file prod.env linkauto-backend:<tag> python -m app.jobs ru
 - Os endpoints `POST /api/v1/jobs/booking-{timeout,completion,reminder}` continuam disponíveis para execuções manuais por admins.
 
 > [!NOTE]
-> Em desenvolvimento o backend SQLite continua usando `create_all` + seed a cada startup. Trocar o fluxo de dev para migrações + seed é uma mudança de workflow que ainda precisa ser acordada com o time (ver issue #28).
+> Em desenvolvimento, o backend SQLite cria o schema e executa o seed apenas quando o banco está vazio (`RESET_SQLITE_ON_STARTUP=false`, `SEED_DEV_DATA_ON_EMPTY=true`), preservando seus dados entre reinícios dos containers.
 
 ---
 
@@ -232,7 +266,11 @@ docker compose -f infra/docker-compose.yml up -d --build -V
 ```
 
 ### ❓ Como resetar o banco de dados de desenvolvimento?
-Como o SQLite do backend reseta automaticamente a cada inicialização em ambiente dev (`RESET_SQLITE_ON_STARTUP=true`), basta reiniciar o backend:
+Como os dados de desenvolvimento agora são persistidos entre reinícios, utilize o comando abaixo sempre que quiser restaurar o banco SQLite ao estado inicial da demonstração:
 ```bash
-docker compose -f infra/docker-compose.yml restart backend
+docker compose -f infra/docker-compose.yml exec backend python -m app.core.dev_db --reset
+```
+Ou localmente sem Docker:
+```bash
+cd linkauto-backend && uv run python -m app.core.dev_db --reset
 ```

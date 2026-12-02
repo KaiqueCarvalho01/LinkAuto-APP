@@ -53,6 +53,32 @@ def create_booking_review(
         return error_response(code="NOT_FOUND", message=str(e), status_code=404)
 
 
+@router.get("/bookings/{booking_id}/reviews", response_model=dict)
+def list_booking_reviews(
+    booking_id: str,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> Response:
+    """List reviews submitted on a specific booking in chronological order.
+
+    Restricted to the booking's student, its instructor or an ADMIN.
+    """
+    service = ReviewService(db)
+    try:
+        reviews = service.list_booking_reviews(
+            booking_id=booking_id,
+            requester_id=current_user.user_id,
+            is_admin="ADMIN" in current_user.roles,
+        )
+        return success_response(
+            [ReviewResource.model_validate(review).model_dump(mode="json") for review in reviews]
+        )
+    except ReviewAccessError as e:
+        return error_response(code="FORBIDDEN", message=str(e), status_code=403)
+    except ValueError as e:
+        return error_response(code="NOT_FOUND", message=str(e), status_code=404)
+
+
 @router.get("/instructors/{slug}/reviews", response_model=dict)
 def list_instructor_reviews(
     slug: str,

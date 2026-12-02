@@ -170,6 +170,36 @@ def confirm_booking(
         ) from e
 
 
+@router.patch("/bookings/{booking_id}/complete")
+def complete_booking(
+    booking_id: str,
+    current_user: CurrentInstrutor,
+    db: DbSession,
+) -> Response:
+    """Mark a CONFIRMADA booking as REALIZADA on behalf of its instructor.
+
+    Requires the INSTRUTOR role and must be called by the booking's instructor.
+    Returns 404 when the booking does not exist, 403 when the caller is not the
+    booking's instructor, and 422 when the booking is not CONFIRMADA.
+    """
+    service = BookingService(db)
+    try:
+        booking = service.complete_booking(booking_id, current_user.user_id)
+        db.commit()
+        return success_response(
+            BookingResource.model_validate(booking).model_dump(mode="json"),
+            meta={},
+        )
+    except BookingNotFoundError as e:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": str(e)}) from e
+    except BookingAccessError as e:
+        raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": str(e)}) from e
+    except BookingTransitionError as e:
+        raise HTTPException(
+            status_code=422, detail={"code": "INVALID_TRANSITION", "message": str(e)}
+        ) from e
+
+
 @router.patch("/bookings/{booking_id}/cancel")
 def cancel_booking(
     booking_id: str,

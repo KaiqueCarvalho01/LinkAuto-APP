@@ -1,5 +1,6 @@
 services:
-  # Default (SQLite) backend: the database is re-created and seeded on startup.
+  # Default (SQLite) backend: persists data across restarts and seeds automatically only when empty.
+  # Run `uv run python -m app.core.dev_db --reset` to explicitly wipe and re-seed demo data.
   backend:
     build:
       context: ../linkauto-backend
@@ -46,7 +47,7 @@ services:
       - -c
       - while true; do python -m app.jobs run all; sleep "$${JOBS_INTERVAL_SECONDS:-900}"; done
     depends_on:
-      # The SQLite database is created (and seeded) by the backend's startup
+      # The SQLite database is created (and seeded when empty) by the backend's startup
       backend:
         condition: service_healthy
 

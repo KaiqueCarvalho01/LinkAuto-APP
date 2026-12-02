@@ -4,7 +4,11 @@ import pytest
 
 from app.models.booking import Booking
 from app.models.booking_message import BookingMessage
-from app.services.booking_message_service import BookingMessageAccessError, BookingMessageService
+from app.services.booking_message_service import (
+    BookingMessageAccessError,
+    BookingMessageClosedError,
+    BookingMessageService,
+)
 from app.services.notification_service import InMemoryEmailGateway, NotificationService
 from tests.factories import seed_participants
 
@@ -119,3 +123,25 @@ def test_list_messages_retrieves_chronologically(db_session: Session) -> None:
     # Unauthorized user gets blocked
     with pytest.raises(BookingMessageAccessError):
         service.list_messages(booking_id="booking-123", user_id="intruder-999")
+
+
+@pytest.mark.parametrize("status", ["PENDENTE", "REALIZADA", "CANCELADA"])
+def test_send_message_rejects_non_confirmed_booking(db_session: Session, status: str) -> None:
+    """RF09: sending new messages is restricted exclusively to CONFIRMADA bookings."""
+    seed_participants(db_session, "student-456", "instructor-789")
+    booking = Booking(
+        id="booking-non-conf",
+        student_id="student-456",
+        instructor_id="instructor-789",
+        status=status,
+    )
+    db_session.add(booking)
+    db_session.flush()
+
+    service = BookingMessageService(db_session)
+    with pytest.raises(BookingMessageClosedError):
+        service.send_message(
+            booking_id="booking-non-conf",
+            sender_id="student-456",
+            content="Tentando enviar fora de CONFIRMADA",
+        )

@@ -140,4 +140,21 @@ export const instructorService = {
           : null,
     }));
   },
+
+  uploadDocuments: async (
+    instructorId: string,
+    detranCredential: File,
+    criminalRecord: File,
+    token: string,
+  ): Promise<{ instructor_id: string; document_id: string; uploaded_at: string }> => {
+    const formData = new FormData();
+    formData.append("detran_credential", detranCredential);
+    formData.append("criminal_record", criminalRecord);
+    const response = await httpClient.post<{
+      instructor_id: string;
+      document_id: string;
+      uploaded_at: string;
+    }>(`/instructors/${instructorId}/documents`, formData, { token });
+    return response.data;
+  },
 };

@@ -115,6 +115,7 @@ export interface ApiBookingResource {
 }
 
 export interface ApiBookingStudentSummary {
+  slug?: string | null | undefined;
   full_name: string | null;
   avatar_url: string | null;
 }

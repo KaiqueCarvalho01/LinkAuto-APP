@@ -22,6 +22,20 @@ export interface BookingPreview {
   dateLabel: string;
   timeLabel: string;
   status: BookingStatus;
+  locationDescription?: string | undefined;
+  cancellationReason?: string | undefined;
+}
+
+export interface InstructorBookingItem {
+  id: string;
+  status: BookingStatus;
+  studentName: string;
+  studentSlug?: string | undefined;
+  locationDescription?: string | undefined;
+  dateLabel: string;
+  timeLabel: string;
+  startsAt: string | null;
+  endsAt: string | null;
   cancellationReason?: string | undefined;
 }
 

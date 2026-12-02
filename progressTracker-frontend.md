@@ -471,6 +471,24 @@
 - **Validacao**:
   - `cd linkauto-frontend && npm run typecheck && npm run test` (47 arquivos de teste, 226 testes verdes).
 
+### Iteracao 32: Detalhes da Reserva (RF09/RF06) e Reestruturacao Impeccable dos Paineis de Instrutor e Admin
+- **Foco**: Fechar o ciclo completo de aula no frontend (detalhes da reserva, chat assincrono restrito a aulas confirmadas, conclusao da aula pelo instrutor e avaliacao mutua) e separar o antigo painel unico em workspaces dedicados e alinhados ao Design System (`DESIGN.md` / Impeccable v4.8.0).
+- **Entregas**:
+  - `BookingDetailPage.tsx`, `BookingMessagePanel.tsx`, `BookingReviewPanel.tsx` e rota `/bookings/:bookingId` em `router.tsx`:
+    - Timeline visual de status, local e horario da aula, links por slug para perfil publico, chat assincrono RF09 habilitado estritamente em `CONFIRMADA` (historico em somente leitura nos demais estados), conclusao `CONFIRMADA -> REALIZADA` pelo instrutor com confirmacao em 2 etapas, cancelamento e painel bilateral de avaliacao mutua (`BookingReviewPanel`).
+  - `MyLessons.tsx`:
+    - Filtros por status (`Todas`, `Pendentes`, `Confirmadas`, `Realizadas`, `Canceladas`), local de encontro, motivo de cancelamento e CTAs contextuais (`Abrir chat`, `Avaliar / Detalhes`, `Ver detalhes`) apontando para `/bookings/:id`.
+  - `InstructorDashboard.tsx`:
+    - Reestruturado como workspace exclusivo do instrutor (`Refined Civic Tech`, tokens semanticos, `tabular-nums`, zero gradientes pesados), com badge de credenciamento DETRAN, card condicional de envio de documentos (RF11) quando pendente/rejeitado e 4 abas Chakra UI v3 (`Solicitacoes`, `Minhas Aulas`, `Minha Agenda`, `Avaliacoes Recebidas`).
+  - `AdminDashboard.tsx`:
+    - Criado painel administrativo dedicado com 4 KPIs e 3 abas (`Validacao DETRAN` com inspecao de links assinados temporarios e aviso LGPD de exclusao imediata, `Diretorio de Instrutores` com filtros e geracao de link de redefinicao de senha, e `Operacoes & Reservas` com disparo manual de jobs e sobrescrita auditada de status).
+  - `adminService.ts`, `instructorService.ts`, `bookingService.ts`, `reviewService.ts`, `InstructorUpcomingLessons.tsx`, `InstructorAgenda.tsx`:
+    - Integrados endpoints administrativos e de ciclo de aula; corrigidos alertas de erro para tokens semanticos `state.danger.*`.
+  - Cobertura de testes unitarios/integracao adicionada e atualizada (`BookingMessagePanel.test.tsx`, `BookingReviewPanel.test.tsx`, `BookingDetailPage.test.tsx`, `MyLessons.test.tsx`, `InstructorDashboard.test.tsx`, `AdminDashboard.test.tsx`).
+- **Validacao**:
+  - `cd linkauto-frontend && npm run typecheck && npm run lint && npm run test` (51 arquivos de teste, 235 testes verdes).
+  - `impeccable detect --json linkauto-frontend/src` -> `[]` (0 antipadroes).
+
 ## Riscos e Observacoes Gerais
 
 - **Iteracao 28-31**: Frontend completamente auditado e polido com o framework Impeccable v4.8.0. Zero avisos de antipadroes de design, 100% dos componentes e paginas em conformidade com o Chakra UI v3 e o Design System (`DESIGN.md`), 226 testes unitarios e de integracao aprovados. Navegacao mobile totalmente funcional e alinhamento de filtros no desktop estabilizado.

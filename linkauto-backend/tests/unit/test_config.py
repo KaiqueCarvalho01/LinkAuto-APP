@@ -47,7 +47,11 @@ def test_any_non_development_env_rejects_insecure_defaults(
     with pytest.raises(ValidationError, match="JWT_SECRET cannot be"):
         Settings(APP_ENV=app_env, RESET_SQLITE_ON_STARTUP=False)
     with pytest.raises(ValidationError, match="RESET_SQLITE_ON_STARTUP cannot be True"):
-        Settings(APP_ENV=app_env, JWT_SECRET="secure-real-secret-0123456789abcdef")
+        Settings(
+            APP_ENV=app_env,
+            JWT_SECRET="secure-real-secret-0123456789abcdef",
+            RESET_SQLITE_ON_STARTUP=True,
+        )
 
 
 @pytest.mark.parametrize("app_env", ["development", "test", "ci", "CI"])
@@ -59,6 +63,8 @@ def test_development_like_envs_keep_the_defaults(
 
     assert settings.is_development_like
     assert settings.jwt_secret == "change-me"
+    assert settings.reset_sqlite_on_startup is False
+    assert settings.seed_dev_data_on_empty is True
 
 
 def test_deployed_envs_require_a_32_byte_jwt_secret() -> None:

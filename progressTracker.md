@@ -368,3 +368,20 @@ Entregue como um stack de PRs (`gh stack`), uma issue por camada, cada uma com t
   - Criado `docs/DATABASE_CLASS_DIAGRAMS.md` detalhando os modelos de dados, regras de persistência, dicionário de entidades e guia de recompilação com Mermaid Studio.
   - Atualizadas referências canônicas no `README.md`, `docs/README.en.md` e `docs/DESIGN.md`.
 
+### Iteração 22 (Persistência Dev/Docker, Seed TCC Robusto, Conclusão de Aula, RF09 Estrito e Endpoints de Apoio)
+
+- **Persistência de Banco Local & Docker Compose:**
+  - Corrigida a destruição recorrente do SQLite local ao alterar o padrão de `RESET_SQLITE_ON_STARTUP` para `False` em `app/core/config.py`, `.env.example` e `infra/docker-compose.yml` (mantendo `SEED_DEV_DATA_ON_EMPTY=True`).
+  - Adicionado suporte CLI explícito em `app/core/dev_db.py` (`--seed` e `--reset`) compatível com SQLite e PostgreSQL, preservando alterações locais entre reinicializações de containers e processos.
+- **Massa de Dados de Demonstração (TCC):**
+  - Expandido `ensure_dev_seed()` mantendo as credenciais originais e adicionando 4 alunos, 6 instrutores aprovados, 2 instrutores pendentes com PDFs reais (`%PDF-1.4`) no armazenamento local, 1 instrutor rejeitado, 12 agendamentos em todos os estados (`PENDENTE`, `CONFIRMADA` futura e passada pronta para conclusão, `REALIZADA` com e sem avaliações mútuas, `CANCELADA`) e threads realistas do chat RF09.
+- **Ciclo de Vida de Aula, RF09 & Suporte Administrativo:**
+  - Implementado `PATCH /api/v1/bookings/{booking_id}/complete` (`booking_service.complete_booking`) permitindo ao instrutor concluir aula confirmada (`CONFIRMADA -> REALIZADA`).
+  - Aplicada restrição estrita do RF09 em `booking_message_service.py`: envio de novas mensagens permitido exclusivamente quando `status == CONFIRMADA` (retornando `409` caso contrário), preservando leitura histórica para participantes.
+  - Adicionados `GET /api/v1/bookings/{booking_id}/reviews`, campo `slug` em `BookingStudentSummary` e `GET /api/v1/admin/bookings` paginado com filtro por status.
+- **Garantia de Qualidade e Suítes de Validação:**
+  - **Backend:** `uv run ty check`, `uv run ruff check .` aprovados sem erros; `uv run pytest` com 385 testes aprovados (1 skipped em PostgreSQL sem `TEST_POSTGRES_URL`).
+  - **Infra:** `docker compose -f infra/docker-compose.yml config -q` validado sem erros.
+  - **Frontend:** `npm run typecheck`, `npm run lint` e `npm run test` com 51 arquivos de teste / 235 testes verdes; `impeccable detect --json linkauto-frontend/src` retornando `[]` (0 antipadrões).
+
+

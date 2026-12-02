@@ -1,6 +1,6 @@
 import { httpClient } from "./httpClient";
 import type { ApiBookingResource } from "../types/api.types";
-import type { BookingPreview, BookingStatus } from "../types/booking";
+import type { BookingPreview, BookingStatus, InstructorBookingItem } from "../types/booking";
 import type { InstructorSummary } from "../types/instructor";
 import type { DashboardRequest } from "../types/session";
 
@@ -90,13 +90,35 @@ export const mapApiBookingToPreview = (api: ApiBookingResource): BookingPreview 
   // Get date and time from the first slot
   const firstBookingSlot = api.slots?.[0];
   const dateStr = firstBookingSlot ? firstBookingSlot.slot.starts_at : api.created_at;
-  
+
   return {
     id: api.id,
     instructor,
     dateLabel: formatDateLabel(dateStr),
     timeLabel: formatTimeLabel(api.slots),
     status: api.status as BookingStatus,
+    locationDescription: api.location_description ?? undefined,
+    cancellationReason: api.cancellation_reason ?? undefined,
+  };
+};
+
+export const mapApiBookingToInstructorItem = (api: ApiBookingResource): InstructorBookingItem => {
+  const sortedSlots = [...(api.slots ?? [])].sort(
+    (a, b) => new Date(a.slot.starts_at).getTime() - new Date(b.slot.starts_at).getTime()
+  );
+  const firstSlot = sortedSlots[0]?.slot;
+  const lastSlot = sortedSlots[sortedSlots.length - 1]?.slot;
+  const dateStr = firstSlot ? firstSlot.starts_at : api.created_at;
+  return {
+    id: api.id,
+    status: api.status as BookingStatus,
+    studentName: api.student?.full_name || "Aluno LinkAuto",
+    studentSlug: api.student?.slug ?? undefined,
+    locationDescription: api.location_description ?? undefined,
+    dateLabel: formatDateLabel(dateStr),
+    timeLabel: formatTimeLabel(api.slots),
+    startsAt: firstSlot?.starts_at ?? null,
+    endsAt: lastSlot?.ends_at ?? null,
     cancellationReason: api.cancellation_reason ?? undefined,
   };
 };
@@ -186,6 +208,27 @@ export const bookingService = {
       { token }
     );
     return response.data;
+  },
+
+  completeBooking: async (bookingId: string, token: string): Promise<ApiBookingResource> => {
+    const response = await httpClient.patch<ApiBookingResource>(
+      `/bookings/${bookingId}/complete`,
+      {},
+      { token }
+    );
+    return response.data;
+  },
+
+  getInstructorBookings: async (
+    token: string,
+    status?: BookingStatus
+  ): Promise<InstructorBookingItem[]> => {
+    const params = new URLSearchParams({ as: "instructor" });
+    if (status) params.set("status", status);
+    const response = await httpClient.get<ApiBookingResource[]>(`/bookings?${params.toString()}`, {
+      token,
+    });
+    return (response.data || []).map(mapApiBookingToInstructorItem);
   },
 
   cancelBooking: async (

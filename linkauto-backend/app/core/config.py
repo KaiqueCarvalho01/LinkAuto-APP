@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     app_name: str = Field(default="LinkAuto API", alias="APP_NAME")
 
     database_url: str = Field(default="sqlite:///./app.db", alias="DATABASE_URL")
-    reset_sqlite_on_startup: bool = Field(default=True, alias="RESET_SQLITE_ON_STARTUP")
+    reset_sqlite_on_startup: bool = Field(default=False, alias="RESET_SQLITE_ON_STARTUP")
+    seed_dev_data_on_empty: bool = Field(default=True, alias="SEED_DEV_DATA_ON_EMPTY")
     cors_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173",
         alias="CORS_ORIGINS",
